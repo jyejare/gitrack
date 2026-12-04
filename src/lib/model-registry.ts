@@ -1,5 +1,3 @@
-import type { UserSettings } from "@/lib/settings-store";
-
 export interface ModelInfo {
   id: string;
   provider: string;
@@ -37,22 +35,16 @@ const PROVIDER_DEFAULTS: Record<string, number> = {
   vllm: 4_096,
 };
 
-let customModels: ModelInfo[] = [];
-
-export function registerCustomModels(models: ModelInfo[]): void {
-  customModels = models;
-}
-
 export function getModelInfo(modelId: string, provider: string): ModelInfo {
   const normalized = modelId.toLowerCase();
 
-  for (const m of [...customModels, ...BUILTIN_MODELS]) {
+  for (const m of BUILTIN_MODELS) {
     if (m.id.toLowerCase() === normalized && m.provider === provider) {
       return m;
     }
   }
 
-  for (const m of [...customModels, ...BUILTIN_MODELS]) {
+  for (const m of BUILTIN_MODELS) {
     if (normalized.includes(m.id.toLowerCase().split("@")[0]) && m.provider === provider) {
       return m;
     }
@@ -77,39 +69,6 @@ export function getModelMaxOutputTokens(modelId: string, provider: string): numb
   return getModelInfo(modelId, provider).maxOutputTokens ?? 2048;
 }
 
-export function resolveModelFromSettings(settings: UserSettings | null | undefined): { provider: string; model: string } | null {
-  if (!settings) return null;
-
-  const provider = settings.llm_provider?.toLowerCase();
-  if (!provider) return null;
-
-  const modelKey = `${provider}_model` as keyof UserSettings;
-  const model = settings[modelKey] as string | undefined;
-
-  if (model) return { provider, model };
-
-  const fallbackKey = `${provider}_api_key` as keyof UserSettings;
-  if (settings[fallbackKey]) {
-    const defaultModel = BUILTIN_MODELS.find((m) => m.provider === provider)?.id;
-    if (defaultModel) return { provider, model: defaultModel };
-  }
-
-  return null;
-}
-
-export function getEffectiveModelConfig(settings: UserSettings | null | undefined): { provider: string; model: string; contextWindow: number; maxOutputTokens: number } | null {
-  const resolved = resolveModelFromSettings(settings);
-  if (!resolved) return null;
-
-  const info = getModelInfo(resolved.model, resolved.provider);
-  return {
-    provider: resolved.provider,
-    model: resolved.model,
-    contextWindow: info.contextWindow,
-    maxOutputTokens: info.maxOutputTokens ?? 2048,
-  };
-}
-
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
@@ -119,6 +78,13 @@ export function truncateToTokens(text: string, maxTokens: number): string {
   if (estimated <= maxTokens) return text;
   const maxChars = maxTokens * 4;
   return text.slice(0, maxChars) + "\n\n[TRUNCATED]";
+}
+
+export function truncateToTokensTail(text: string, maxTokens: number): string {
+  const estimated = estimateTokens(text);
+  if (estimated <= maxTokens) return text;
+  const maxChars = maxTokens * 4;
+  return "[TRUNCATED - OLDER CONTENT REMOVED]\n\n" + text.slice(-maxChars);
 }
 
 export function sanitizeForPrompt(input: string): string {

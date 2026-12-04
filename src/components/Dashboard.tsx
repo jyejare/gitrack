@@ -1322,7 +1322,7 @@ export function Dashboard() {
   const [qaByPr, setQaByPr] = useState<Record<number, QaThread>>({});
   const [qaLoading, setQaLoading] = useState<number | null>(null);
   const [qaInput, setQaInput] = useState("");
-  const [qaError, setQaError] = useState<string | null>(null);
+  const [qaErrorByPr, setQaErrorByPr] = useState<Record<number, string>>({});
   const [qaOpenFor, setQaOpenFor] = useState<number | null>(null);
 
   const [data, setData] = useState<PrsResponse | null>(null);
@@ -1756,7 +1756,11 @@ export function Dashboard() {
     async (number: number, question: string) => {
       if (!canLoad || !aiMode || !question.trim()) return;
       setQaLoading(number);
-      setQaError(null);
+      setQaErrorByPr((prev) => {
+        const next = { ...prev };
+        delete next[number];
+        return next;
+      });
 
       const prevThread = qaByPr[number] ?? { messages: [] };
       const userMsg: QaMessage = { role: "user", content: question.trim() };
@@ -1801,9 +1805,16 @@ export function Dashboard() {
           model: json.model,
         };
         setQaByPr((prev) => ({ ...prev, [number]: finalThread }));
-        saveQaThread(owner.trim(), repo.trim(), number, finalThread);
+        // Persist outside the main try: a localStorage failure (e.g. quota
+        // exceeded) must not revert the thread or report a failed answer
+        // when the LLM actually replied.
+        try {
+          saveQaThread(owner.trim(), repo.trim(), number, finalThread);
+        } catch {
+          // Non-fatal: the answer stays visible, it just isn't persisted.
+        }
       } catch (e) {
-        setQaError(e instanceof Error ? e.message : "Failed to get answer");
+        setQaErrorByPr((prev) => ({ ...prev, [number]: e instanceof Error ? e.message : "Failed to get answer" }));
         // Remove the optimistic user message on failure
         setQaByPr((prev) => ({ ...prev, [number]: prevThread }));
       } finally {
@@ -1821,7 +1832,11 @@ export function Dashboard() {
         return next;
       });
       if (canLoad) clearQaThread(owner.trim(), repo.trim(), number);
-      setQaError(null);
+      setQaErrorByPr((prev) => {
+        const next = { ...prev };
+        delete next[number];
+        return next;
+      });
     },
     [canLoad, owner, repo],
   );
@@ -2739,9 +2754,9 @@ export function Dashboard() {
                                         </div>
                                       ) : null}
 
-                                      {qaError ? (
+                                      {qaErrorByPr[p.number] ? (
                                         <p className="mt-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-100">
-                                          {qaError}
+                                          {qaErrorByPr[p.number]}
                                         </p>
                                       ) : null}
 
@@ -3041,9 +3056,9 @@ export function Dashboard() {
                     </div>
                   ) : null}
 
-                  {qaError && qaLoading === null ? (
+                  {qaErrorByPr[reviewOpenFor] && qaLoading === null ? (
                     <p className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1.5 text-[11px] text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-100">
-                      {qaError}
+                      {qaErrorByPr[reviewOpenFor]}
                     </p>
                   ) : null}
 
@@ -3112,7 +3127,7 @@ export function Dashboard() {
       qaLoading={qaLoading}
       qaInput={qaInput}
       setQaInput={setQaInput}
-      qaError={qaError}
+      qaError={qaOpenFor !== null ? (qaErrorByPr[qaOpenFor] ?? null) : null}
       data={data}
       glanceByPr={glanceByPr}
       insightsByPr={insightsByPr}

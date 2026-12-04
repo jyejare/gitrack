@@ -13,8 +13,6 @@ import { LlmNotConfiguredError } from "@/lib/llm";
 
 export const runtime = "nodejs";
 
-const DEFAULT_MAX_DIFF = 120_000;
-
 function formatComments(
     issueComments: { user: { login: string } | null; body: string; created_at: string }[],
     reviewComments: { user: { login: string } | null; body: string; path: string; line: number | null; created_at: string }[],
@@ -52,7 +50,6 @@ export async function POST(req: NextRequest) {
             glanceSummary?: string;
             reviewGuide?: string;
             repoRulesContext?: string;
-            maxDiffChars?: number;
         };
 
         const owner = body.owner?.trim();
@@ -70,11 +67,6 @@ export async function POST(req: NextRequest) {
         if (!question) {
             return NextResponse.json({ error: "question is required" }, { status: 400 });
         }
-
-        const maxDiffChars =
-            typeof body.maxDiffChars === "number" && body.maxDiffChars > 0
-                ? Math.min(body.maxDiffChars, 250_000)
-                : DEFAULT_MAX_DIFF;
 
         const result = await withSessionOverrides(req, async (llmConfig) => {
             const [detail, diff, issueComments, reviewComments] = await Promise.all([
@@ -116,7 +108,6 @@ export async function POST(req: NextRequest) {
                 repoRulesContext: body.repoRulesContext ?? "",
                 question,
                 history: body.history ?? [],
-                maxDiffChars,
                 llmConfig: llmConfig!,
             });
         });

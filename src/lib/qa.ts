@@ -2,6 +2,7 @@ import { callLlm, type LlmConfig } from "@/lib/llm";
 import {
   estimateTokens,
   truncateToTokens,
+  truncateToTokensTail,
   sanitizeForPrompt,
   sanitizePromptSections,
   calculateTokenBudget,
@@ -37,7 +38,6 @@ export async function askAboutPull(input: {
     repoRulesContext: string;
     question: string;
     history: QaMessage[];
-    maxDiffChars: number;
     llmConfig: LlmConfig;
 }): Promise<QaResult> {
     const model = input.llmConfig.model;
@@ -107,7 +107,8 @@ export async function askAboutPull(input: {
     if (availableForHistory < 500) {
         usedHistory = "";
     } else if (estimateTokens(historyBlock) > availableForHistory) {
-        usedHistory = truncateToTokens(historyBlock, availableForHistory);
+        // Keep the most recent turns; older messages matter less in a chat thread.
+        usedHistory = truncateToTokensTail(historyBlock, availableForHistory);
     }
 
     const prompt = [
