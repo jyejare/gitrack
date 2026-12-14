@@ -23,17 +23,26 @@ jobs:
         run: npm audit --include=dev
       - name: Smoke-test the development server
         run: |
-          npm run dev > /tmp/next-dev.log 2>&1 &
+          setsid npm run dev > "$RUNNER_TEMP/next-dev.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          cleanup() {
+            kill -TERM -- "-$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --output /dev/null http://127.0.0.1:3000/; then
+            if curl --fail --silent --max-time 2 --output /dev/null http://127.0.0.1:3000/; then
               exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
             fi
             sleep 2
           done
-          cat /tmp/next-dev.log
+          cat "$RUNNER_TEMP/next-dev.log"
           exit 1
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - name: Build Docker image
+        run: docker build -t gitrack:ci .

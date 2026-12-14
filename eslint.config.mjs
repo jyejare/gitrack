@@ -5,6 +5,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   {
     rules: {
+      // Advisory while existing effects that synchronize client state are migrated.
       "react-hooks/set-state-in-effect": "warn",
     },
   },
