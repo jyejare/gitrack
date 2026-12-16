@@ -14,8 +14,15 @@ cleanup() {
 trap 'cleanup "$?"' EXIT
 
 base_url="http://$("$engine" port "$container" 3000/tcp)"
-page=$(curl --fail --silent --show-error --max-time 5 --retry 10 \
-  --retry-all-errors --retry-delay 1 --retry-max-time 30 "$base_url/")
+# The published port can accept connections before Next.js is ready.
+if page=$(curl --fail --silent --max-time 5 --retry 10 \
+  --retry-all-errors --retry-delay 1 --retry-max-time 30 "$base_url/"); then
+  echo 'Standalone server responded to the readiness probe'
+else
+  status=$?
+  echo "Standalone server did not become ready (curl exit $status)" >&2
+  exit "$status"
+fi
 
 # Use a bundle referenced by the page because Next.js fingerprints its filenames.
 if [[ ! $page =~ src=\"(/_next/static/[^\"]+\.js)\" ]]; then
