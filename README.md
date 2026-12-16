@@ -61,8 +61,9 @@ Your token is encrypted and stored in an HTTP-only cookie — it is never expose
 
 ### Prerequisites
 
-- **Node.js 22.13+** — install from [nodejs.org](https://nodejs.org)
+- **Node.js 22, version 22.13 or later** — install from [nodejs.org](https://nodejs.org)
 - A **GitHub PAT** with repo read access (see [Authentication](#authentication))
+- **Browser** — Chrome 111+, Edge 111+, Firefox 111+, or Safari 16.4+
 
 ### Quick start
 
@@ -74,6 +75,35 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000), sign in with your PAT, then enter a repository URL and click **Load PRs**.
 
 To use AI features, go to **Settings** and configure an LLM provider.
+
+### Lint dependency compatibility
+
+`npm run lint` uses ESLint 10 with the Next.js 16 Core Web Vitals config.
+Three plugin releases in `package.json` still declare ESLint 9 as their
+highest supported major. The version-scoped npm overrides let those releases
+use the project's ESLint 10 under strict peer checking. Remove each override
+when its plugin declares ESLint 10 support, then verify with
+`npm ci --strict-peer-deps` and `npm run lint`.
+
+The `minimatch` overrides target the lint dependencies that need patched
+versions. The legacy lint plugins keep the matching API they expect.
+
+### Smoke-test the standalone image
+
+Run the same smoke test as PR CI with Bash, Docker, curl 7.71 or later, and jq.
+
+```bash
+docker build -t gitrack:ci .
+bash scripts/smoke-standalone-image.sh gitrack:ci
+```
+
+With Podman, build the same tag using `podman build` and set
+`CONTAINER_ENGINE=podman` when invoking the script. It starts the image on an
+ephemeral loopback port, fetches a JavaScript bundle referenced by the home
+page, checks anonymous session status, and expects an unauthenticated Q&A
+request to return HTTP 401. Requests have time limits. The script prints
+container logs on failure and removes the container on exit. The check needs
+no GitHub token or LLM credentials.
 
 ### Using Ollama locally (no API key needed)
 

@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.13.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -34,6 +34,11 @@
     "typescript": "^5.8.3"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "@eslint/config-array@0.23.5": { "minimatch": "^11.0.13" },
+    "@typescript-eslint/typescript-estree@8.72.1": { "minimatch": "^11.0.13" },
+    "eslint": { ".": "$eslint", "minimatch": "^11.0.13" },
+    "eslint-plugin-import@2.32.0": { "eslint": "$eslint" },
+    "eslint-plugin-react@7.37.5": { "eslint": "$eslint" },
+    "eslint-plugin-jsx-a11y@6.10.2": { "eslint": "$eslint" }
   }
 }
