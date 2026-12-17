@@ -18,6 +18,7 @@ https://github.com/user-attachments/assets/3610525f-c552-47ab-a0c9-b785b70a89ae
 - **Editable AI review** — edit the AI-generated review summary before submitting to GitHub
 - **PR auto-assignment** — rule-based reviewer assignment by PR size (XS–XXL) and title keywords; configured per repo in Settings
 - **Ask this PR** — interactive Q&A chat per PR, powered by the configured LLM; answers grounded in the diff, PR description, discussion comments, CI checks, glance summary, and repo rules with `file:line` citations
+- **My PR Portal** — personal, cross-repository inbox at `/my-prs` showing open PRs requesting your review and open PRs you authored, with one-click deep links into the repo dashboard's review tools
 - **Cross-repo search** — search by PR number or title text across all pages (uses GitHub Search API)
 - **Repo bookmarks** — save and switch between frequently used repositories
 - **Light / Dark mode** — toggle between themes; persists preference

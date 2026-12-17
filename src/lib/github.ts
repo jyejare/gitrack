@@ -80,6 +80,59 @@ export async function searchPullRequests(
     .map((i) => i.number);
 }
 
+export type SearchPullItem = {
+  number: number;
+  title: string;
+  state: string;
+  draft: boolean;
+  html_url: string;
+  user: { login: string } | null;
+  repository_url: string;
+  updated_at: string;
+  created_at: string;
+  pull_request: { merged_at: string | null };
+  requested_reviewers?: { login: string }[];
+};
+
+export type SearchPullsResult = {
+  items: SearchPullItem[];
+  incompleteResults: boolean;
+};
+
+/**
+ * Search open pull requests across all repositories visible to the
+ * authenticated user. `query` is a raw GitHub search qualifier string
+ * (e.g. `review-requested:${login}` or `author:${login}`).
+ */
+export async function searchPullsGlobally(
+  query: string,
+  page = 1,
+  perPage = 25,
+): Promise<SearchPullsResult> {
+  const q = new URLSearchParams({
+    q: query,
+    page: String(page),
+    per_page: String(perPage),
+    sort: "updated",
+    order: "desc",
+  });
+  const res = await githubFetch(`/search/issues?${q}`);
+  const json = (await res.json()) as {
+    items: SearchPullItem[];
+    incomplete_results: boolean;
+  };
+  return {
+    items: (json.items ?? []).filter((i) => i.pull_request),
+    incompleteResults: json.incomplete_results === true,
+  };
+}
+
+/** Extract `owner/repo` from a GitHub API `repository_url`. */
+export function repoSlugFromUrl(repositoryUrl: string): string | null {
+  const m = repositoryUrl.match(/repos\/([^/]+)\/([^/]+)$/);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
 export function parseLinkHeader(link: string): { next?: number; last?: number } {
   const out: { next?: number; last?: number } = {};
   if (!link) return out;
