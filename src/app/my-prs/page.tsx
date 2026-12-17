@@ -6,6 +6,50 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthContext";
 import { buildLlmHeaders } from "@/lib/client-settings";
 
+type ReviewItem = {
+  id: number;
+  user: { login: string } | null;
+  state: string;
+  submitted_at: string | null;
+};
+
+type PullStats = {
+  number: number;
+  title: string;
+  author: string;
+  state: string;
+  draft: boolean;
+  mergeable: boolean | null;
+  mergeable_state?: string;
+  head: string;
+  base: string;
+  created_at: string;
+  updated_at: string;
+  last_activity_at: string | null;
+  comments: number;
+  review_comments: number;
+  commits: number;
+  additions: number;
+  deletions: number;
+  changed_files: number;
+  readiness: {
+    score: number;
+    breakdown: {
+      draftPenalty: number;
+      mergePenalty: number;
+      reviewPenalty: number;
+      checkPenalty: number;
+      approvalBonus: number;
+      pendingChecks: number;
+      failingChecks: number;
+      approvals: number;
+      changesRequested: number;
+    };
+  };
+  checks: { total: number; failing: number; pending: number };
+  reviews: ReviewItem[];
+};
+
 type MyPrItem = {
   repo: string;
   number: number;
@@ -18,6 +62,7 @@ type MyPrItem = {
   created_at: string;
   merged: boolean;
   requested_reviewers: string[];
+  stats: PullStats | null;
 };
 
 type MyPrsResponse = {
@@ -42,6 +87,38 @@ function timeAgo(iso: string): string {
   const months = Math.floor(days / 30);
   if (months < 12) return `${months}mo ago`;
   return `${Math.floor(months / 12)}y ago`;
+}
+
+function scoreTone(score: number) {
+  if (score >= 80) return "text-emerald-700 dark:text-emerald-300";
+  if (score >= 55) return "text-amber-700 dark:text-amber-300";
+  return "text-rose-700 dark:text-rose-300";
+}
+
+function prSize(additions: number, deletions: number) {
+  const total = additions + deletions;
+  if (total > 10000) return { label: "XXL", cls: "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200" };
+  if (total > 5000) return { label: "XL", cls: "border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-200" };
+  if (total > 1000) return { label: "L", cls: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200" };
+  if (total > 500) return { label: "M", cls: "border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-200" };
+  if (total > 100) return { label: "S", cls: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200" };
+  return { label: "XS", cls: "border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-900/50 dark:text-slate-300" };
+}
+
+function statusBadge(stats: PullStats): { label: string; cls: string } {
+  if (stats.draft)
+    return { label: "Draft", cls: "border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-900/50 dark:text-slate-300" };
+  if (stats.mergeable === false || stats.mergeable_state === "dirty")
+    return { label: "Conflict", cls: "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200" };
+  if (stats.checks.failing > 0)
+    return { label: "CI Failing", cls: "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200" };
+  if (stats.readiness.breakdown.changesRequested > 0)
+    return { label: "Changes Requested", cls: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" };
+  if (stats.checks.pending > 0)
+    return { label: "CI Pending", cls: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" };
+  if (stats.readiness.score >= 80)
+    return { label: "Ready", cls: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200" };
+  return { label: "Not Ready", cls: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" };
 }
 
 export default function MyPrsPage() {
@@ -228,6 +305,56 @@ export default function MyPrsPage() {
                   <p className="mt-1 text-xs text-slate-500">
                     by @{p.author} · updated {timeAgo(p.updated_at)}
                   </p>
+
+                  {p.stats ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-lg font-bold leading-none ${scoreTone(p.stats.readiness.score)}`}
+                        title={`Readiness score: ${p.stats.readiness.score}/100`}
+                      >
+                        {p.stats.readiness.score}
+                      </span>
+                      {(() => {
+                        const badge = statusBadge(p.stats);
+                        return (
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        );
+                      })()}
+                      {(() => {
+                        const sz = prSize(p.stats.additions, p.stats.deletions);
+                        return (
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${sz.cls}`} title={`${p.stats.additions}+ / ${p.stats.deletions}−`}>
+                            {sz.label}
+                          </span>
+                        );
+                      })()}
+                      {p.stats.readiness.breakdown.approvals > 0 ? (
+                        <span className="text-[10px] text-emerald-700 dark:text-emerald-300">
+                          {p.stats.readiness.breakdown.approvals} approved
+                        </span>
+                      ) : null}
+                      {p.stats.checks.total > 0 ? (
+                        <span className="text-[10px] text-slate-500">
+                          {p.stats.checks.failing > 0
+                            ? `${p.stats.checks.failing}/${p.stats.checks.total} checks failing`
+                            : p.stats.checks.pending > 0
+                              ? `${p.stats.checks.pending}/${p.stats.checks.total} checks pending`
+                              : `${p.stats.checks.total} checks passing`}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">no checks</span>
+                      )}
+                      <span className="text-[10px] text-slate-400">
+                        {p.stats.changed_files} files · {p.stats.commits} commits
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[10px] text-slate-400">
+                      Stats unavailable (PR may be in a repo your token can&apos;t access)
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Link
