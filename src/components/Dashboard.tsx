@@ -1246,8 +1246,14 @@ function MetricsPanel({ owner, repo }: { owner: string; repo: string }) {
 
 // ---------- Dashboard ----------
 
-export function Dashboard() {
-  const [repoInput, setRepoInput] = useState("");
+export function Dashboard({
+  initialRepo = "",
+  initialPrNumber = null,
+}: {
+  initialRepo?: string;
+  initialPrNumber?: number | null;
+}) {
+  const [repoInput, setRepoInput] = useState(initialRepo);
   const [owner, setOwner] = useState("");
   const [repo, setRepo] = useState("");
   const [state, setState] = useState<"open" | "closed" | "all">("open");
@@ -1291,6 +1297,14 @@ export function Dashboard() {
     }
     return false;
   }, []);
+
+  // Deep link from the personal PR portal: load the repo and auto-expand the PR
+  const deepLinkRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkRef.current || !initialRepo) return;
+    deepLinkRef.current = true;
+    applyRepoInput(initialRepo);
+  }, [initialRepo, applyRepoInput]);
 
   const handleToggleBookmark = useCallback(() => {
     if (!owner || !repo) return;
@@ -1494,6 +1508,21 @@ export function Dashboard() {
     const timer = setTimeout(() => void fetchPrs(1, q), 400);
     return () => clearTimeout(timer);
   }, [search, canLoad, fetchPrs]);
+
+  // Auto-load PRs once when arriving via a deep link from the personal portal
+  const autoLoadRef = useRef(false);
+  useEffect(() => {
+    if (autoLoadRef.current || !deepLinkRef.current || !canLoad) return;
+    autoLoadRef.current = true;
+    void fetchPrs(1);
+  }, [canLoad, fetchPrs]);
+
+  // Auto-expand the deep-linked PR once its row is loaded
+  useEffect(() => {
+    if (!initialPrNumber || !canLoad || loading || !data?.pulls) return;
+    if (!data.pulls.some((p) => p.number === initialPrNumber)) return;
+    setDetailsOpenFor(initialPrNumber);
+  }, [initialPrNumber, canLoad, loading, data?.pulls]);
 
   const fetchAssignments = useCallback(async (pulls: PullRow[]) => {
     if (!canLoad || pulls.length === 0) return;

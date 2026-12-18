@@ -3,8 +3,18 @@ import { AiToggle } from "@/components/AiToggle";
 import { MetricsToggle } from "@/components/MetricsToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
+import Link from "next/link";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ repo?: string; pr?: string }>;
+}) {
+  const params = searchParams ? await searchParams : {};
+  const initialRepo = typeof params.repo === "string" ? params.repo : "";
+  const initialPr = typeof params.pr === "string" ? Number(params.pr) : NaN;
+  const initialPrNumber =
+    Number.isFinite(initialPr) && initialPr > 0 ? initialPr : null;
   return (
     <main className="flex flex-col gap-6">
       <header className="flex items-center justify-between border-b border-slate-200 pb-6 dark:border-slate-800">
@@ -61,13 +71,32 @@ export default function Home() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/my-prs"
+            className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:border-emerald-600 dark:hover:text-emerald-300"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+            My PRs
+          </Link>
           <AiToggle />
           <MetricsToggle />
           <ThemeToggle />
           <UserMenu />
         </div>
       </header>
-      <Dashboard />
+      <Dashboard initialRepo={initialRepo} initialPrNumber={initialPrNumber} />
     </main>
   );
 }
